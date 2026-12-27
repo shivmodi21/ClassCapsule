@@ -22,7 +22,6 @@
           id="lectureName"
           placeholder="e.g. Probability_Bayes_Theorem"
         />
-        <div class="status" id="lectureError"></div>
       </section>
 
       <section class="panel panel--language">
@@ -98,14 +97,36 @@
           </div>
         </section>
 
-        <section class="panel panel--actions">
-          <h2 class="panel__heading">Actions</h2>
-          <div class="button-row button-row--stack">
-            <button type="button" id="downloadTranscriptBtn" disabled>Download Transcript</button>
-            <button type="button" id="summarizeBtn" disabled>Summarize</button>
-            <button type="button" id="downloadSummaryBtn" disabled>Download Summary</button>
-          </div>
-        </section>
+        <div class="side-rail__actions-col">
+          <section class="panel panel--actions">
+            <h2 class="panel__heading">Actions</h2>
+            <div class="button-row button-row--stack">
+              <button type="button" id="downloadTranscriptBtn" disabled>Download Transcript</button>
+              <button type="button" id="summarizeBtn" disabled>Summarize</button>
+              <button type="button" id="downloadSummaryBtn" disabled>Download Summary</button>
+            </div>
+          </section>
+
+          <section class="panel panel--app-error" id="appErrorPanel" hidden>
+            <div class="error-alert" role="alert" aria-live="assertive">
+              <div class="error-alert__icon" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.75"/>
+                  <path d="M12 7.5v5.25" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+                  <circle cx="12" cy="16.75" r="1" fill="currentColor"/>
+                </svg>
+              </div>
+              <div class="error-alert__content">
+                <p class="error-alert__title" id="appErrorTitle"></p>
+                <p class="error-alert__message" id="appErrorMessage"></p>
+                <div class="error-alert__actions" id="appErrorActions" hidden>
+                  <button type="button" class="error-alert__retry" id="appErrorRetryBtn">Retry</button>
+                </div>
+              </div>
+              <button type="button" class="error-alert__dismiss" id="appErrorDismiss" aria-label="Dismiss error" title="Dismiss">×</button>
+            </div>
+          </section>
+        </div>
       </aside>
 
       <main class="workspace">

@@ -18,6 +18,7 @@ document.addEventListener("DOMContentLoaded", () => {
     const transcriptEl = document.getElementById('transcript');
     const langSelect = document.getElementById('langSelect');
     const lectureNameInput = document.getElementById("lectureName");
+    const lectureError = document.getElementById("lectureError");
     const appErrorPanel = document.getElementById("appErrorPanel");
     const appErrorTitle = document.getElementById("appErrorTitle");
     const appErrorMessage = document.getElementById("appErrorMessage");
@@ -56,16 +57,6 @@ document.addEventListener("DOMContentLoaded", () => {
         "network",
         "language-not-supported"
     ];
-
-    const SPEECH_ERROR_MESSAGES = {
-        "not-allowed": "Microphone permission was denied. Allow access in your browser settings.",
-        "service-not-allowed": "Speech recognition is not allowed on this page.",
-        "audio-capture": "No microphone was found or it could not be opened.",
-        network: "Speech recognition failed due to a network error.",
-        "language-not-supported": "The selected language is not supported for live recognition.",
-        aborted: "Speech recognition was aborted.",
-        "no-speech": "No speech was detected. Try speaking closer to the microphone.",
-    };
 
     let appErrorRetryHandler = null;
 
@@ -170,10 +161,7 @@ document.addEventListener("DOMContentLoaded", () => {
     function assignAudioFile(file) {
         if (!file || audioFileInput.disabled) return;
         if (!file.type.startsWith("audio/") && !/\.(mp3|wav|m4a|webm|ogg|flac|aac)$/i.test(file.name)) {
-            showAppError({
-                title: "Invalid file",
-                message: "Please choose an audio file (MP3, WAV, M4A, WebM, and similar formats).",
-            });
+            audioStatus.innerText = "Please choose an audio file.";
             return;
         }
         const transfer = new DataTransfer();
@@ -205,10 +193,6 @@ document.addEventListener("DOMContentLoaded", () => {
             feedbackBtn.classList.add("is-copied");
         } catch {
             feedbackBtn.textContent = "Failed";
-            showAppError({
-                title: "Copy failed",
-                message: "Could not copy to the clipboard. Your browser may block clipboard access on this page.",
-            });
         }
 
         window.setTimeout(() => {
@@ -274,28 +258,20 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function requireLectureName(actionLabel) {
+        lectureError.innerText = "";
         const lectureName = lectureNameInput.value.trim();
         if (!lectureName) {
-            showAppError({
-                title: "Lecture name required",
-                message: `Enter a lecture name before ${actionLabel}.`,
-            });
+            lectureError.innerText = `Please enter a lecture name before ${actionLabel}.`;
             lectureNameInput.focus();
             return null;
         }
         if (!isValidFilename(lectureName)) {
-            showAppError({
-                title: "Invalid lecture name",
-                message: "Use only letters, numbers, underscores, or hyphens. Remove characters like / \\ : * ? \" < > |.",
-            });
+            lectureError.innerText =
+                "Lecture name contains invalid characters. Use only letters, numbers, _ or -.";
             lectureNameInput.focus();
             return null;
         }
         return lectureName;
-    }
-
-    function speechErrorMessage(code) {
-        return SPEECH_ERROR_MESSAGES[code] || `Speech recognition error (${code}).`;
     }
 
     function showAppError({ title, message, retryLabel, onRetry } = {}) {
@@ -366,12 +342,8 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     function showModelHelp(message) {
-        showAppError({
-            title: "AI model",
-            message,
-            retryLabel: "Reload models",
-            onRetry: () => loadModels(),
-        });
+        modelHelp.hidden = false;
+        modelHelpText.textContent = message;
     }
 
     function hideModelHelp() {
@@ -399,17 +371,16 @@ document.addEventListener("DOMContentLoaded", () => {
             const res = await fetch("/v1/models");
 
             if (!res.ok) {
-                let errorInfo = { title: "AI model", message: "Could not load AI model." };
+                let message = "Could not load AI model.";
                 try {
                     const err = await res.json();
-                    errorInfo = parseApiError(err?.detail, res.status);
-                    errorInfo.title = "AI model";
+                    message = parseApiError(err?.detail, res.status).message;
                 } catch {
-                    errorInfo.message = `Could not load AI model (HTTP ${res.status}).`;
+                    message = `Could not load AI model (HTTP ${res.status}).`;
                 }
                 modelSelect.innerHTML = "<option>Models unavailable</option>";
                 modelMemoryInfo.innerText = "AI model unavailable";
-                showModelHelp(errorInfo.message);
+                showModelHelp(message);
                 return;
             }
 
@@ -424,7 +395,6 @@ document.addEventListener("DOMContentLoaded", () => {
             }
 
             hideModelHelp();
-            clearAppError();
             data.models.forEach((model, index) => {
                 const option = document.createElement("option");
                 option.value = model.id;
@@ -463,6 +433,7 @@ document.addEventListener("DOMContentLoaded", () => {
         statusEl.innerText = "Status: IDLE";
         audioStatus.innerText = "";
         detectedLanguageEl.innerText = "";
+        lectureError.innerText = "";
         clearAppError();
 
         downloadTranscriptBtn.disabled = true;
@@ -501,18 +472,11 @@ document.addEventListener("DOMContentLoaded", () => {
             if (FATAL_RECOGNITION_ERRORS.includes(e.error)) {
                 isRecording = false;
                 recognitionStopReason = "error";
-                statusEl.innerText = "Status: STOPPED";
-                showAppError({
-                    title: "Live recording",
-                    message: speechErrorMessage(e.error),
-                });
+                statusEl.innerText = "Error: " + e.error;
                 enableLiveInputs();
                 return;
             }
-            showAppError({
-                title: "Live recording",
-                message: speechErrorMessage(e.error),
-            });
+            statusEl.innerText = "Error: " + e.error;
         };
 
         recog.onresult = (event) => {
@@ -581,7 +545,7 @@ document.addEventListener("DOMContentLoaded", () => {
     }
 
     lectureNameInput.addEventListener("input", () => {
-        clearAppError();
+        lectureError.innerText = "";
     });
 
     appErrorDismiss.addEventListener("click", () => {
@@ -627,11 +591,7 @@ document.addEventListener("DOMContentLoaded", () => {
             isRecording = false;
             recognitionStopReason = "error";
             enableLiveInputs();
-            statusEl.innerText = "Status: STOPPED";
-            showAppError({
-                title: "Live recording",
-                message: "Could not start the microphone. Check permissions and try again.",
-            });
+            statusEl.innerText = "Error: could not start microphone.";
         }
     };
 
@@ -661,10 +621,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
     uploadAudioBtn.onclick = async () => {
         if (isRecording) {
-            showAppError({
-                title: "Upload blocked",
-                message: "Stop live recording before uploading audio.",
-            });
+            audioStatus.innerText = "Stop live recording before uploading audio.";
             return;
         }
 
@@ -673,10 +630,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
         const file = audioFileInput.files[0];
         if (!file) {
-            showAppError({
-                title: "No audio file",
-                message: "Select an audio file before uploading.",
-            });
+            audioStatus.innerText = "Please select an audio file.";
             return;
         }
 
@@ -884,12 +838,8 @@ document.addEventListener("DOMContentLoaded", () => {
     });
 
     if (!support) {
-        statusEl.innerText = "Status: unavailable";
+        statusEl.innerText = "Web Speech API not supported. Use Chrome/Edge.";
         startBtn.disabled = true;
-        showAppError({
-            title: "Live recording unavailable",
-            message: "Web Speech API is not supported in this browser. Use Chrome or Edge, or upload an audio file instead.",
-        });
     }
 
     loadModels();
